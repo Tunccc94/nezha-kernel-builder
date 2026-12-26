@@ -1,6 +1,8 @@
 name: Build Xiaomi nezha (android16-6.12) Kernel
 
 on:
+  schedule:
+    - cron: "0 4 * * 1" # Every Monday at 04:00 UTC
   workflow_dispatch:
     inputs:
       kernel_repo:
@@ -15,10 +17,30 @@ on:
         description: "AOSP Clang prebuilt version (from build.config.constants)"
         required: true
         default: "r536225"
+      enable_kernelsu:
+        description: "Integrate KernelSU-Next into the kernel"
+        type: boolean
+        required: true
+        default: true
+      create_release:
+        description: "Publish a permanent GitHub Release with the AnyKernel3 ZIP"
+        type: boolean
+        required: true
+        default: true
+
+permissions:
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-24.04
+    env:
+      KERNEL_REPO: ${{ inputs.kernel_repo || 'https://github.com/JohnTheFarm3r/android_kernel_xiaomi_nezha.git' }}
+      KERNEL_BRANCH: ${{ inputs.kernel_branch || 'main' }}
+      CLANG_VERSION: ${{ inputs.clang_version || 'r536225' }}
+      ENABLE_KSU: ${{ github.event_name == 'schedule' && 'true' || inputs.enable_kernelsu }}
+      CREATE_RELEASE: ${{ github.event_name == 'schedule' && 'true' || inputs.create_release }}
+
     steps:
       - name: Free disk space
         run: |
@@ -30,13 +52,13 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             bc bison build-essential ccache curl flex git libelf-dev \
-            libncurses-dev libssl-dev lz4 python3 rsync unzip xz-utils zstd
+            libncurses-dev libssl-dev lz4 python3 rsync unzip xz-utils zip zstd
 
-      - name: Download AOSP Clang (${{ inputs.clang_version }})
+      - name: Download AOSP Clang (${{ env.CLANG_VERSION }})
         run: |
           mkdir -p "$HOME/clang"
           curl -fsSL \
-            "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-${{ inputs.clang_version }}.tar.gz" \
+            "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-${CLANG_VERSION}.tar.gz" \
             -o /tmp/clang.tar.gz
           tar -xzf /tmp/clang.tar.gz -C "$HOME/clang"
           rm -f /tmp/clang.tar.gz
@@ -44,25 +66,76 @@ jobs:
 
       - name: Clone kernel source
         run: |
-          git clone --depth=1 -b "${{ inputs.kernel_branch }}" "${{ inputs.kernel_repo }}" kernel
+          git clone --depth=1 -b "${KERNEL_BRANCH}" "${KERNEL_REPO}" kernel
+          cd kernel
+          echo "KERNEL_SHA=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+          echo "BUILD_DATE=$(date -u +%Y%m%d-%H%M)" >> "$GITHUB_ENV"
 
-      - name: Configure and build kernel (arm64 / gki_defconfig)
+      - name: Integrate KernelSU-Next
+        if: env.ENABLE_KSU == 'true'
+        run: |
+          cd kernel
+          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -
+
+      - name: Configure kernel & apply tweaks
         env:
           PATH: /home/runner/clang/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
         run: |
           cd kernel
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 gki_defconfig
+          ./scripts/config --file out/.config \
+            -e CONFIG_KSU \
+            -e CONFIG_WIREGUARD \
+            -e CONFIG_EXFAT_FS \
+            -e CONFIG_NTFS3_FS \
+            -d CONFIG_LOCALVERSION_AUTO
+          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
+
+      - name: Build kernel (arm64)
+        env:
+          PATH: /home/runner/clang/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+        run: |
+          cd kernel
           make -j"$(nproc)" O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
             Image Image.lz4 Image.gz
+
+      - name: Package AnyKernel3 flashable ZIP
+        run: |
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
+          rm -rf AnyKernel3/.git AnyKernel3/README.md AnyKernel3/LICENSE
+          cp kernel/out/arch/arm64/boot/Image AnyKernel3/Image
+          sed -i 's/do.devicecheck=1/do.devicecheck=1/' AnyKernel3/anykernel.sh
+          sed -i 's/device.name1=.*/device.name1=nezha/' AnyKernel3/anykernel.sh
+          sed -i 's/device.name2=.*/device.name2=xiaomi_nezha/' AnyKernel3/anykernel.sh
+          ZIP_NAME="nezha-android16-6.12-${BUILD_DATE}-${KERNEL_SHA}.zip"
+          echo "ZIP_NAME=${ZIP_NAME}" >> "$GITHUB_ENV"
+          cd AnyKernel3
+          zip -r9 "../${ZIP_NAME}" ./*
 
       - name: Upload kernel artifacts
         uses: actions/upload-artifact@v4
         with:
           name: nezha-android16-6.12-kernel
           path: |
+            ${{ env.ZIP_NAME }}
             kernel/out/arch/arm64/boot/Image
             kernel/out/arch/arm64/boot/Image.lz4
             kernel/out/arch/arm64/boot/Image.gz
           retention-days: 14
+
+      - name: Publish GitHub Release
+        if: env.CREATE_RELEASE == 'true'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "nezha-${{ env.BUILD_DATE }}-${{ env.KERNEL_SHA }}"
+          name: "Xiaomi nezha android16-6.12 (${{ env.BUILD_DATE }})"
+          body: |
+            Automated build for Xiaomi 17 Ultra (`nezha`).
+            - Source: `${{ env.KERNEL_REPO }}` (`${{ env.KERNEL_BRANCH }}` @ `${{ env.KERNEL_SHA }}`)
+            - Clang: `${{ env.CLANG_VERSION }}`
+            - KernelSU-Next: `${{ env.ENABLE_KSU }}`
+            - Config tweaks: WireGuard, exFAT, NTFS3
+          files: |
+            ${{ env.ZIP_NAME }}
