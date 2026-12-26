@@ -133,9 +133,26 @@ jobs:
           git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
           rm -rf AnyKernel3/.git AnyKernel3/README.md AnyKernel3/LICENSE
           cp kernel/out/arch/arm64/boot/Image AnyKernel3/Image
-          sed -i 's/do.devicecheck=1/do.devicecheck=1/' AnyKernel3/anykernel.sh
-          sed -i 's/device.name1=.*/device.name1=nezha/' AnyKernel3/anykernel.sh
-          sed -i 's/device.name2=.*/device.name2=xiaomi_nezha/' AnyKernel3/anykernel.sh
+          cat > AnyKernel3/anykernel.sh <<'EOF'
+          ### AnyKernel3 - Xiaomi 17 Ultra (nezha)
+          properties() { '
+          kernel.string=nezha GKI kernel
+          do.devicecheck=1
+          do.modules=0
+          do.systemless=0
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=nezha
+          device.name2=xiaomi_nezha
+          '; }
+          BLOCK=boot;
+          IS_SLOT_DEVICE=auto;
+          RAMDISK_COMPRESSION=auto;
+          PATCH_VBMETA_FLAG=auto;
+          . tools/ak3-core.sh;
+          split_boot;
+          flash_boot;
+          EOF
           ZIP_NAME="nezha-android16-6.12-${BUILD_DATE}-${KERNEL_SHA}.zip"
           echo "ZIP_NAME=${ZIP_NAME}" >> "$GITHUB_ENV"
           cd AnyKernel3

@@ -8,6 +8,10 @@ Run `51999884042` compiled KernelSU-Next successfully, then failed at `BTFIDS vm
 
 This workaround is pending confirmation by a new CI run. A successful kernel link, AnyKernel3 package, and artifact upload are required before the build is considered green. No image from the failed run should be flashed.
 
+## AnyKernel3 package configuration
+
+The workflow configures the generated ZIP for the `boot` partition with automatic A/B slot detection. It uses `split_boot` and `flash_boot`, which skip ramdisk unpacking and repacking. Confirm that this matches the target device's partition layout before installing; the package has not been device-tested.
+
 ## Device installation status
 
 Build success does not establish device compatibility. Verify the exact device, slot, boot images, and rollback path before any flash. Back up the original partitions first. Device flashing and boot testing have not been performed by this workflow.
