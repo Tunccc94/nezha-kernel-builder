@@ -1,0 +1,19 @@
+{
+  "device": "nezha",
+  "rom": "LineageOS 24.0-20261224-UNOFFICIAL-nezha",
+  "kernel": "6.12.92-android16-6-g7b4583c04045-4k",
+  "updated": "2026-12-26",
+  "modules": [
+    { "id": "A-kernelsu-next", "block": "A", "name": "KernelSU-Next (Cloud-Build)", "source": "https://github.com/KernelSU-Next/KernelSU-Next", "rollback": "fastboot flash boot_a boot.img" },
+    { "id": "B-ram-zram", "block": "B", "name": "ZRAM Setup & Swappiness", "path": "ram/zram-setup.sh", "rollback": "sh ram/zram-setup.sh rollback" },
+    { "id": "B-ram-lmkd", "block": "B", "name": "LMKD Tuning Profiles", "path": "ram/lmkd-tuning/apply-lmkd.sh", "rollback": "sh ram/lmkd-tuning/apply-lmkd.sh rollback" },
+    { "id": "B-ram-ksm", "block": "B", "name": "KSM Test & Toggle", "path": "ram/ksm-test.sh", "rollback": "sh ram/ksm-test.sh disable" },
+    { "id": "C-battery-limit", "block": "C", "name": "Charge Limit / Wattage", "path": "battery/charge-limit.sh", "rollback": "sh battery/charge-limit.sh rollback" },
+    { "id": "E-display-hz", "block": "E", "name": "Refresh Rate Switch", "path": "display/refreshrate/set-refreshrate.sh", "rollback": "sh display/refreshrate/set-refreshrate.sh rollback" },
+    { "id": "H-net-vpnhotspot", "block": "H", "name": "VPN Hotspot Forwarding", "path": "network/vpn-hotspot.sh", "rollback": "sh network/vpn-hotspot.sh disable" },
+    { "id": "I-privacy-usblock", "block": "I", "name": "USB Data Lock", "path": "privacy/usblock.sh", "rollback": "sh privacy/usblock.sh unlock" },
+    { "id": "I-privacy-backup", "block": "I", "name": "Partition Backup", "path": "privacy/backup/backup-partitions.sh", "rollback": "n/a" },
+    { "id": "J-rom-debloat", "block": "J", "name": "LineageOS Debloat", "path": "rom/debloat/debloat.sh", "rollback": "sh rom/debloat/debloat.sh restore" },
+    { "id": "J-rom-ui-defaults", "block": "J", "name": "UI Animation Defaults (0.5x)", "path": "rom/framework/apply-defaults.sh", "rollback": "sh rom/framework/apply-defaults.sh rollback" }
+  ]
+}
