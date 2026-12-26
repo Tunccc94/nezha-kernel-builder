@@ -76,6 +76,15 @@ jobs:
         run: |
           cd kernel
           curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -
+          # Fix out-of-tree (O=out) include path for uapi/app_profile.h
+          if [ -f drivers/kernelsu/policy/allowlist.h ] && [ -f drivers/kernelsu/include/uapi/app_profile.h ]; then
+            sed -i 's|#include "uapi/app_profile.h"|#include "../include/uapi/app_profile.h"|g' drivers/kernelsu/policy/allowlist.h
+          fi
+          if [ -f drivers/kernelsu/Kbuild ]; then
+            echo 'ccflags-y += -I$(srctree)/drivers/kernelsu -I$(srctree)/drivers/kernelsu/include' >> drivers/kernelsu/Kbuild
+          elif [ -f drivers/kernelsu/Makefile ]; then
+            echo 'ccflags-y += -I$(srctree)/drivers/kernelsu -I$(srctree)/drivers/kernelsu/include' >> drivers/kernelsu/Makefile
+          fi
 
       - name: Configure kernel & apply tweaks
         env:
