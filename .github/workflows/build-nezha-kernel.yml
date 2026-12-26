@@ -127,7 +127,6 @@ jobs:
         run: |
           cd kernel
           make -j"$(nproc)" O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
-            LOCALVERSION="-android16-6-g7b4583c04045-4k" \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
             PAHOLE="$PAHOLE" Image Image.lz4 Image.gz
