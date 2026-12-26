@@ -12,22 +12,17 @@
 | Block | Thema | Status | Details |
 |---|---|---|---|
 | **A** | Kernel & Root (KernelSU-Next) | In Arbeit (Cloud-Build `51999884042`) | Fixes: `libdw-dev` (`de09a55`), `uapi/app_profile.h` (`74e3ba8`) |
-| **B** | RAM / Speicher | **Implementiert (lokal)** | Scripts & Doku angelegt, noch nicht am Gerät ausgeführt |
-| **C** | Kernel-Module | Offen | – |
-| **D** | Kernel-Tuning | Offen | – |
-| **E** | LineageOS-Erweiterungen | Offen | – |
-| **F** | Plugins / Registry | Offen | – |
+| **B** | RAM / Speicher | **Implementiert (lokal)** | `ram/` — ZRAM, ZSWAP-Matrix, LMKD-Profile, KSM-Test, Monitor |
+| **C** | Akku & Charging | **Implementiert (lokal)** | `battery/` — Lade-Limit, Wattage-Limiter, Health & Wakelocks |
+| **E** | Display & Touch | **Implementiert (lokal)** | `display/` — Refresh-Rate (60/120/auto), Touch/DC-Dimming/Boot-Doku |
+| **F** | Kamera | **Implementiert (lokal)** | `camera/` — Vergleich & Empfehlung (Stock / GCam / Leica-Enabler) |
+| **G** | Audio | **Implementiert (lokal)** | `audio/` — JamesDSP, Dolby/Dirac-Machbarkeit, Hi-Res USB-DAC |
+| **H** | Netzwerk | **Implementiert (lokal)** | `network/` — WiFi 7/6 GHz, `vpn-hotspot.sh`, AdAway, Private DNS |
+| **I** | Privacy & Härtung | **Implementiert (lokal)** | `privacy/` — AFWall+, Shelter, XPrivacyLua, `usblock.sh`, `backup-partitions.sh` |
 
 ---
 
-## Block B — RAM / Speicher (vollständig implementiert)
-
-| Punkt | Datei | Inhalt | Rollback |
-|---|---|---|---|
-| **B1** | `ram/zram-setup.sh` | ZRAM-Setup (50/75/100 %), Algorithmen (`lz4`/`lz4hc`/`zstd`), Swappiness-Profile (`performance`/`balanced`/`battery`), `benchmark` & `status` | `sh ram/zram-setup.sh rollback` |
-| **B2** | `ram/ZSWAP_VS_ZRAM.md` | Entscheidungsmatrix für `nezha`: **ZRAM** gewählt, **ZSWAP** dokumentiert deaktiviert | n/a |
-| **B3** | `ram/lmkd-tuning/` | `aggressive.props`, `standard.props`, `relaxed.props` + `apply-lmkd.sh` | `sh ram/lmkd-tuning/apply-lmkd.sh rollback` |
-| **B4** | `ram/ksm-test.sh` | Prüft `/sys/kernel/mm/ksm`, aktiviert/deaktiviert KSM und misst vorher/nachher | `sh ram/ksm-test.sh disable` |
-| **B5** | `ram/monitor.sh` | Loggt `MemTotal`, `MemAvailable`, `SwapTotal`, `SwapFree`, `oom_kill`, `lmkd` in CSV + wöchentlicher Report | Log-Ordner `/data/local/tmp/nezha-ram-logs/` löschen |
-
-> **Regel:** Alle Scripts werden erst nach expliziter Bestätigung auf dem Gerät ausgeführt.
+## Sicherheitsregel
+- Alle Scripts sind **deinstallierbar / revertierbar** (`rollback` / `disable` / `unlock`).
+- **Nichts** wird ohne explizite Bestätigung auf dem Gerät ausgeführt.
+- Kein Force-Push, keine Secrets im Repo.
