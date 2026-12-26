@@ -5,7 +5,14 @@
 
 set -eu
 
-SLOT="$(getprop ro.boot.slot_suffix 2>/dev/null || echo _a)"
+SLOT="$(getprop ro.boot.slot_suffix 2>/dev/null || true)"
+case "$SLOT" in
+  _a|_b) ;;
+  *)
+    echo "[FEHLER] Aktiver Slot unbekannt oder ungueltig; Backup abgebrochen." >&2
+    exit 1
+    ;;
+esac
 TS="$(date -u +%Y%m%d-%H%M)"
 OUT="/data/local/tmp/nezha-backups/${TS}"
 
@@ -26,6 +33,11 @@ for PART in boot init_boot dtbo vendor_boot; do
     echo "  [SKIP] $DEV nicht gefunden"
   fi
 done
+
+[ -s "$OUT/boot${SLOT}.img" ] || {
+  echo "[FEHLER] boot-Backup fehlt oder ist leer; Backup abgebrochen." >&2
+  exit 1
+}
 
 echo "[OK] Backup abgeschlossen: $OUT"
 ls -lh "$OUT"

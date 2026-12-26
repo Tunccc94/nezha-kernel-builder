@@ -26,7 +26,7 @@ on:
         description: "Publish a permanent GitHub Release with the AnyKernel3 ZIP"
         type: boolean
         required: true
-        default: true
+        default: false
 
 permissions:
   contents: write
@@ -39,7 +39,8 @@ jobs:
       KERNEL_BRANCH: ${{ inputs.kernel_branch || 'main' }}
       CLANG_VERSION: ${{ inputs.clang_version || 'r536225' }}
       ENABLE_KSU: ${{ github.event_name == 'schedule' && 'true' || inputs.enable_kernelsu }}
-      CREATE_RELEASE: ${{ github.event_name == 'schedule' && 'true' || inputs.create_release }}
+      CREATE_RELEASE: ${{ inputs.create_release || false }}
+      KERNELSU_NEXT_COMMIT: 4c706b5938665866ebe16944a481a7b91e3396af
 
     steps:
       - name: Free disk space
@@ -75,7 +76,8 @@ jobs:
         if: env.ENABLE_KSU == 'true'
         run: |
           cd kernel
-          curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/next/kernel/setup.sh" | bash -
+          curl -fsSL "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/${KERNELSU_NEXT_COMMIT}/kernel/setup.sh" \
+            | bash -s -- "${KERNELSU_NEXT_COMMIT}"
           # Fix out-of-tree (O=out) include path for uapi/app_profile.h
           if [ -f drivers/kernelsu/policy/allowlist.h ] && [ -f drivers/kernelsu/include/uapi/app_profile.h ]; then
             sed -i 's|#include "uapi/app_profile.h"|#include "../include/uapi/app_profile.h"|g' drivers/kernelsu/policy/allowlist.h
