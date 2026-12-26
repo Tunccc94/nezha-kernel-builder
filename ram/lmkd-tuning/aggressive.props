@@ -1,0 +1,12 @@
+# LMKD Profil: aggressiv (mehr freier RAM, Hintergrund-Apps werden schneller beendet)
+ro.lmk.low=1001
+ro.lmk.medium=800
+ro.lmk.critical=0
+ro.lmk.critical_upgrade=true
+ro.lmk.upgrade_pressure=50
+ro.lmk.downgrade_pressure=80
+ro.lmk.kill_heaviest_task=true
+ro.lmk.kill_timeout_ms=50
+ro.lmk.psi_partial_stall_ms=50
+ro.lmk.psi_complete_stall_ms=500
+ro.lmk.swap_free_low_percentage=20

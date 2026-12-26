@@ -1,0 +1,12 @@
+# LMKD Profil: entspannt (maximales Multitasking, Apps bleiben länger im RAM)
+ro.lmk.low=1001
+ro.lmk.medium=900
+ro.lmk.critical=0
+ro.lmk.critical_upgrade=false
+ro.lmk.upgrade_pressure=30
+ro.lmk.downgrade_pressure=50
+ro.lmk.kill_heaviest_task=false
+ro.lmk.kill_timeout_ms=150
+ro.lmk.psi_partial_stall_ms=120
+ro.lmk.psi_complete_stall_ms=1000
+ro.lmk.swap_free_low_percentage=5
