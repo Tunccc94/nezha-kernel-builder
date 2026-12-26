@@ -100,6 +100,24 @@ jobs:
             -d CONFIG_LOCALVERSION_AUTO
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
 
+      - name: Prepare pahole BTF compatibility wrapper
+        run: |
+          REAL_PAHOLE="$(command -v pahole)"
+          PAHOLE_HELP="$("$REAL_PAHOLE" --help 2>&1)"
+          if [[ "$PAHOLE_HELP" != *"--skip_encoding_btf_vars"* ]]; then
+            echo "::error::Installed pahole does not support --skip_encoding_btf_vars"
+            exit 1
+          fi
+
+          mkdir -p "$RUNNER_TEMP/pahole-wrapper"
+          cat > "$RUNNER_TEMP/pahole-wrapper/pahole" <<EOF
+          #!/usr/bin/env bash
+          exec "$REAL_PAHOLE" --skip_encoding_btf_vars "\$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/pahole-wrapper/pahole"
+          echo "PAHOLE=$RUNNER_TEMP/pahole-wrapper/pahole" >> "$GITHUB_ENV"
+          "$REAL_PAHOLE" --version
+
       - name: Build kernel (arm64)
         env:
           PATH: /home/runner/clang/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
@@ -108,7 +126,7 @@ jobs:
           make -j"$(nproc)" O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
-            Image Image.lz4 Image.gz
+            PAHOLE="$PAHOLE" Image Image.lz4 Image.gz
 
       - name: Package AnyKernel3 flashable ZIP
         run: |

@@ -11,7 +11,7 @@
 
 | Block | Thema | Status | Pfad / Details |
 |---|---|---|---|
-| **A** | Kernel & Root (KernelSU-Next) | Läuft (`51999884042`) | `.github/workflows/build-nezha-kernel.yml` (`libdw-dev` + `uapi/app_profile.h` Fix) |
+| **A** | Kernel & Root (KernelSU-Next) | **Build fehlgeschlagen** (`51999884042`); BTF-Workaround wartet auf CI | `.github/workflows/build-nezha-kernel.yml` (`libdw-dev`, `uapi/app_profile.h`, `pahole --skip_encoding_btf_vars`) |
 | **B** | RAM / Speicher | **Implementiert (lokal)** | `ram/` — ZRAM, ZSWAP-Matrix, LMKD-Profile, KSM-Test, Monitor |
 | **C** | Akku & Charging | **Implementiert (lokal)** | `battery/` — Lade-Limit, Wattage-Limiter, Health & Wakelocks |
 | **E** | Display & Touch | **Implementiert (lokal)** | `display/` — Refresh-Rate (60/120/auto), Touch/DC-Dimming/Boot-Doku |
@@ -25,9 +25,9 @@
 
 ---
 
-## Installationsreihenfolge (sobald Build `51999884042` grün ist)
-1. **Backup:** Originale `rom-20261224`-Images (`init_boot.img`, `boot.img`) sind bereits lokal gesichert.
-2. **KernelSU-Next:** `AnyKernel3`-ZIP flashen → Reboot → `scripts/doctor.sh` prüfen.
+## Installationsreihenfolge (erst nach erfolgreichem neuem CI-Build)
+1. **Backup:** Vor einem Flash gerätespezifische Originale (`boot`, `init_boot`, `dtbo`, `vendor_boot`) und den aktiven Slot verifizieren; diese Sicherungen sind durch das Repository nicht bestätigt.
+2. **KernelSU-Next:** Erst nach Prüfung von Gerät, Slot und Rollback-Pfad ein passendes `AnyKernel3`-ZIP flashen → Reboot → `scripts/doctor.sh` prüfen.
 3. **Module:** Mount-Backend → `ReZygisk` → `PlayIntegrityFork` → `Tricky-Store` → `HMA-OSS-ZYGISK`.
 4. **Toolkit-Scripts:** `pwsh scripts/install-all.ps1 -Mode push-scripts` → gewünschte Scripts einzeln ausführen.
 
