@@ -1,0 +1,31 @@
+name: Build LineageOS 24 ROM (nezha)
+
+on:
+  workflow_dispatch:
+    inputs:
+      microg_spoofing:
+        description: 'Enable MicroG Signature Spoofing patch'
+        required: true
+        default: 'false'
+        type: choice
+        options: ['false', 'true']
+
+jobs:
+  build-rom:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout nezha-kernel-builder
+        uses: actions/checkout@v4
+
+      - name: Machbarkeits- & Disk-Check
+        run: |
+          df -h
+          echo "Hinweis: Standard GitHub-Hosted Runner haben ~14 GB frei."
+          echo "Für vollständigen LineageOS 24 Source-Build (~350 GB) Self-Hosted Runner verwenden."
+          echo "MicroG Signature Spoofing: ${{ inputs.microg_spoofing }}"
+
+      - name: Validate Patches & Overlays
+        run: |
+          ls -la patches/
+          ls -la rom/source-build/
+          ls -la rom/sepolicy/

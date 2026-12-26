@@ -1,0 +1,9 @@
+From: Tunccc94 <nezha@local>
+Subject: [PATCH 3/3] microg: optional signature spoofing flag for LineageOS 24
+
+--- a/frameworks/base/core/res/res/values/config.xml
++++ b/frameworks/base/core/res/res/values/config.xml
+@@ -1,2 +1,3 @@
+ <resources>
++    <bool name="config_enableSignatureSpoofing">true</bool>
+ </resources>

@@ -1,0 +1,8 @@
+From: Tunccc94 <nezha@local>
+Subject: [PATCH 2/3] services: aggressive idle & background process limit tuning
+
+--- a/frameworks/base/services/core/java/com/android/server/am/ActivityManagerConstants.java
++++ b/frameworks/base/services/core/java/com/android/server/am/ActivityManagerConstants.java
+@@ -1,3 +1,3 @@
+-    private static final int DEFAULT_MAX_CACHED_PROCESSES = 32;
++    private static final int DEFAULT_MAX_CACHED_PROCESSES = 48;

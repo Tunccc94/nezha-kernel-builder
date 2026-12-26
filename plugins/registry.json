@@ -2,18 +2,158 @@
   "device": "nezha",
   "rom": "LineageOS 24.0-20261224-UNOFFICIAL-nezha",
   "kernel": "6.12.92-android16-6-g7b4583c04045-4k",
+  "root": "Magisk",
   "updated": "2026-12-26",
   "modules": [
-    { "id": "A-kernelsu-next", "block": "A", "name": "KernelSU-Next (Cloud-Build)", "source": "https://github.com/KernelSU-Next/KernelSU-Next", "rollback": "fastboot flash boot_a boot.img" },
-    { "id": "B-ram-zram", "block": "B", "name": "ZRAM Setup & Swappiness", "path": "ram/zram-setup.sh", "rollback": "sh ram/zram-setup.sh rollback" },
-    { "id": "B-ram-lmkd", "block": "B", "name": "LMKD Tuning Profiles", "path": "ram/lmkd-tuning/apply-lmkd.sh", "rollback": "sh ram/lmkd-tuning/apply-lmkd.sh rollback" },
-    { "id": "B-ram-ksm", "block": "B", "name": "KSM Test & Toggle", "path": "ram/ksm-test.sh", "rollback": "sh ram/ksm-test.sh disable" },
-    { "id": "C-battery-limit", "block": "C", "name": "Charge Limit / Wattage", "path": "battery/charge-limit.sh", "rollback": "sh battery/charge-limit.sh rollback" },
-    { "id": "E-display-hz", "block": "E", "name": "Refresh Rate Switch", "path": "display/refreshrate/set-refreshrate.sh", "rollback": "sh display/refreshrate/set-refreshrate.sh rollback" },
-    { "id": "H-net-vpnhotspot", "block": "H", "name": "VPN Hotspot Forwarding", "path": "network/vpn-hotspot.sh", "rollback": "sh network/vpn-hotspot.sh disable" },
-    { "id": "I-privacy-usblock", "block": "I", "name": "USB Data Lock", "path": "privacy/usblock.sh", "rollback": "sh privacy/usblock.sh unlock" },
-    { "id": "I-privacy-backup", "block": "I", "name": "Partition Backup", "path": "privacy/backup/backup-partitions.sh", "rollback": "n/a" },
-    { "id": "J-rom-debloat", "block": "J", "name": "LineageOS Debloat", "path": "rom/debloat/debloat.sh", "rollback": "sh rom/debloat/debloat.sh restore" },
-    { "id": "J-rom-ui-defaults", "block": "J", "name": "UI Animation Defaults (0.5x)", "path": "rom/framework/apply-defaults.sh", "rollback": "sh rom/framework/apply-defaults.sh rollback" }
+    {
+      "id": "A-magisk-root",
+      "name": "Magisk Root & Kernel-Builder",
+      "version": "v28.1 / 6.12.92",
+      "kategorie": "A",
+      "installationsdatum": "2026-12-26",
+      "deinstallationspfad": "fastboot flash init_boot_a init_boot.img && fastboot flash boot_a boot.img",
+      "abhaengigkeiten": [],
+      "update_quelle": "https://github.com/topjohnwu/Magisk"
+    },
+    {
+      "id": "B-ram-zram",
+      "name": "ZRAM Setup & Swappiness",
+      "version": "1.0.0",
+      "kategorie": "B",
+      "installationsdatum": "2026-12-26",
+      "deinstallationspfad": "sh ram/zram-setup.sh rollback",
+      "abhaengigkeiten": ["A-magisk-root"],
+      "update_quelle": "https://github.com/Tunccc94/nezha-kernel-builder"
+    },
+    {
+      "id": "B-ram-lmkd",
+      "name": "LMKD Tuning Profiles",
+      "version": "1.0.0",
+      "kategorie": "B",
+      "installationsdatum": "2026-12-26",
+      "deinstallationspfad": "sh ram/lmkd-tuning/apply-lmkd.sh rollback",
+      "abhaengigkeiten": ["A-magisk-root"],
+      "update_quelle": "https://github.com/Tunccc94/nezha-kernel-builder"
+    },
+    {
+      "id": "B-ram-ksm",
+      "name": "KSM Test & Toggle",
+      "version": "1.0.0",
+      "kategorie": "B",
+      "installationsdatum": "2026-12-26",
+      "deinstallationspfad": "sh ram/ksm-test.sh disable",
+      "abhaengigkeiten": ["A-magisk-root"],
+      "update_quelle": "https://github.com/Tunccc94/nezha-kernel-builder"
+    },
+    {
+      "id": "C-battery-limit",
+      "name": "Charge Limit & Wattage Control",
+      "version": "1.0.0",
+      "kategorie": "C",
+      "installationsdatum": "2026-12-26",
+      "deinstallationspfad": "sh battery/charge-limit.sh rollback",
+      "abhaengigkeiten": ["A-magisk-root"],
+      "update_quelle": "https://github.com/VR-25/acc"
+    },
+    {
+      "id": "E-display-hz",
+      "name": "Refresh Rate Switch (60/120/auto)",
+      "version": "1.0.0",
+      "kategorie": "E",
+      "installationsdatum": "2026-12-26",
+      "deinstallationspfad": "sh display/refreshrate/set-refreshrate.sh rollback",
+      "abhaengigkeiten": [],
+      "update_quelle": "https://github.com/Tunccc94/nezha-kernel-builder"
+    },
+    {
+      "id": "F-camera-leica",
+      "name": "GCam / Leica Enabler Config",
+      "version": "1.0.0",
+      "kategorie": "F",
+      "installationsdatum": "2026-12-26",
+      "deinstallationspfad": "Magisk Manager -> Modul deaktivieren",
+      "abhaengigkeiten": ["A-magisk-root"],
+      "update_quelle": "https://github.com/Tunccc94/nezha-kernel-builder"
+    },
+    {
+      "id": "G-audio-jamesdsp",
+      "name": "JamesDSP & Hi-Res USB-DAC",
+      "version": "1.0.0",
+      "kategorie": "G",
+      "installationsdatum": "2026-12-26",
+      "deinstallationspfad": "Magisk Manager -> JamesDSP entfernen",
+      "abhaengigkeiten": ["A-magisk-root"],
+      "update_quelle": "https://github.com/james34602/JamesDSPManager"
+    },
+    {
+      "id": "H-net-vpnhotspot",
+      "name": "VPN Hotspot Forwarding & AdAway",
+      "version": "1.0.0",
+      "kategorie": "H",
+      "installationsdatum": "2026-12-26",
+      "deinstallationspfad": "sh network/vpn-hotspot.sh disable",
+      "abhaengigkeiten": ["A-magisk-root"],
+      "update_quelle": "https://github.com/Mygod/VPNHotspot"
+    },
+    {
+      "id": "I-privacy-usblock",
+      "name": "USB Data Lock & AFWall+",
+      "version": "1.0.0",
+      "kategorie": "I",
+      "installationsdatum": "2026-12-26",
+      "deinstallationspfad": "sh privacy/usblock.sh unlock",
+      "abhaengigkeiten": ["A-magisk-root"],
+      "update_quelle": "https://github.com/ukanth/afwall"
+    },
+    {
+      "id": "I-privacy-backup",
+      "name": "Partition Backup (boot/init_boot/dtbo)",
+      "version": "1.0.0",
+      "kategorie": "I",
+      "installationsdatum": "2026-12-26",
+      "deinstallationspfad": "n/a",
+      "abhaengigkeiten": ["A-magisk-root"],
+      "update_quelle": "https://github.com/Tunccc94/nezha-kernel-builder"
+    },
+    {
+      "id": "J-rom-features",
+      "name": "LineageOS RRO Features & Overlays",
+      "version": "1.0.0",
+      "kategorie": "J",
+      "installationsdatum": "2026-12-26",
+      "deinstallationspfad": "Magisk Manager -> nezha-* Module entfernen",
+      "abhaengigkeiten": ["A-magisk-root"],
+      "update_quelle": "https://github.com/Tunccc94/nezha-kernel-builder"
+    },
+    {
+      "id": "J-rom-framework",
+      "name": "Framework & SettingsProvider Defaults (0.5x)",
+      "version": "1.0.0",
+      "kategorie": "J",
+      "installationsdatum": "2026-12-26",
+      "deinstallationspfad": "sh rom/framework/patch-framework.sh restore",
+      "abhaengigkeiten": ["A-magisk-root"],
+      "update_quelle": "https://github.com/Tunccc94/nezha-kernel-builder"
+    },
+    {
+      "id": "J-rom-debloat",
+      "name": "LineageOS Debloat",
+      "version": "1.0.0",
+      "kategorie": "J",
+      "installationsdatum": "2026-12-26",
+      "deinstallationspfad": "sh rom/debloat/debloat.sh restore",
+      "abhaengigkeiten": [],
+      "update_quelle": "https://github.com/Tunccc94/nezha-kernel-builder"
+    },
+    {
+      "id": "K-linux-poweruser",
+      "name": "Linux Chroot / Termux:X11 / eBPF",
+      "version": "1.0.0",
+      "kategorie": "K",
+      "installationsdatum": "2026-12-26",
+      "deinstallationspfad": "Termux / Chroot-Verzeichnis entfernen",
+      "abhaengigkeiten": ["A-magisk-root"],
+      "update_quelle": "https://github.com/termux/termux-x11"
+    }
   ]
 }

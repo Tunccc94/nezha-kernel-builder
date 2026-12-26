@@ -1,0 +1,16 @@
+# J4 — Custom SEPolicy für Root-Tools (AFWall, ACC, JamesDSP, ZRAM-Scripts)
+# Hinweis: Erst Permissive-Audit ausführen, dann gezielte allow-Regeln laden.
+
+# AFWall+ (iptables / netfilter)
+allow system_app netd_service:service_manager find;
+allow untrusted_app proc_net:file { read open getattr };
+
+# ACC (Advanced Charging Controller) sysfs battery/power_supply
+allow su sysfs_batteryinfo:file { read write open getattr };
+
+# JamesDSP Audio-Service
+allow mediaserver audio_data_file:file { read write open getattr };
+
+# ZRAM-Scripts
+allow init block_device:blk_file { read write open ioctl };
+allow init sysfs_zram:file { read write open getattr };

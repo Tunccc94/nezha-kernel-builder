@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- J3: SystemUI-Änderungen OHNE Framework-Patch -->
+    <integer name="quick_settings_num_columns">4</integer>
+    <integer name="quick_settings_max_rows">3</integer>
+    <bool name="config_enableLockScreenRotation">false</bool>
+    <bool name="config_showNotificationShelf">true</bool>
+    <dimen name="navigation_bar_height">36dp</dimen>
+    <dimen name="status_bar_height">28dp</dimen>
+</resources>

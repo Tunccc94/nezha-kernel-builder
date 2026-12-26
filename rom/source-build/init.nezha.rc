@@ -1,0 +1,4 @@
+# J5: init.nezha.rc Erweiterung für unsere Boot-Scripts
+on property:sys.boot_completed=1
+    exec - root root -- /system/bin/sh /data/adb/nezha/ram/zram-setup.sh
+    exec - root root -- /system/bin/sh /data/adb/nezha/battery/charge-limit.sh 80
