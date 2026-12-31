@@ -87,6 +87,8 @@ jobs:
           elif [ -f drivers/kernelsu/Makefile ]; then
             echo 'ccflags-y += -I$(srctree)/drivers/kernelsu -I$(srctree)/drivers/kernelsu/include' >> drivers/kernelsu/Makefile
           fi
+          # Prevent dirty '+' suffix in vermagic so vendor_dlkm/system_dlkm modules match ROM KMI
+          sed -i 's/echo "+"/:/g; s/printf "+"/:/g' scripts/setlocalversion
 
       - name: Configure kernel & apply tweaks
         env:
