@@ -89,7 +89,7 @@ jobs:
           fi
           # Prevent dirty '+' suffix in vermagic so vendor_dlkm/system_dlkm modules match ROM KMI
           printf '#!/bin/sh\necho ""\n' > scripts/setlocalversion
-chmod +x scripts/setlocalversion
+          chmod +x scripts/setlocalversion
 
       - name: Configure kernel & apply tweaks
         env:
