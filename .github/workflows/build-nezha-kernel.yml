@@ -87,22 +87,27 @@ jobs:
           elif [ -f drivers/kernelsu/Makefile ]; then
             echo 'ccflags-y += -I$(srctree)/drivers/kernelsu -I$(srctree)/drivers/kernelsu/include' >> drivers/kernelsu/Makefile
           fi
-          # Prevent dirty '+' suffix in vermagic so vendor_dlkm/system_dlkm modules match ROM KMI
-                    sed -i 's/res="$res+"/:/g' scripts/setlocalversion
 
       - name: Configure kernel & apply tweaks
         env:
           PATH: /home/runner/clang/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
         run: |
-          cd kernel                    printf '#!/bin/sh\necho "6.12.92-android16-6-g7b4583c04045-4k"\n' > scripts/setlocalversion && chmod +x scripts/setlocalversion
+          cd kernel
+          # Exact vermagic match for BOTH Magisk (false) and KernelSU-Next (true)
+          printf '#!/bin/sh\necho "6.12.92-android16-6-g7b4583c04045-4k"\n' > scripts/setlocalversion
+          chmod +x scripts/setlocalversion
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 gki_defconfig
           ./scripts/config --file out/.config \
-            -e CONFIG_KSU \
             -e CONFIG_WIREGUARD \
             -e CONFIG_EXFAT_FS \
             -e CONFIG_NTFS3_FS \
             -d CONFIG_LOCALVERSION_AUTO \
-            --set-str CONFIG_LOCALVERSION "-android16-6-g7b4583c04045-4k"
+            --set-str CONFIG_LOCALVERSION ""
+          if [ "${ENABLE_KSU}" = "true" ]; then
+            ./scripts/config --file out/.config -e CONFIG_KSU
+          else
+            ./scripts/config --file out/.config -d CONFIG_KSU
+          fi
           make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
 
       - name: Prepare pahole BTF compatibility wrapper
@@ -132,6 +137,12 @@ jobs:
             CROSS_COMPILE=aarch64-linux-gnu- \
             CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
             PAHOLE="$PAHOLE" Image Image.lz4 Image.gz
+          REL="$(cat out/include/config/kernel.release)"
+          echo "Built kernel.release: $REL"
+          if [ "$REL" != "6.12.92-android16-6-g7b4583c04045-4k" ]; then
+            echo "::error::Unexpected kernel.release: $REL"
+            exit 1
+          fi
 
       - name: Package AnyKernel3 flashable ZIP
         run: |
