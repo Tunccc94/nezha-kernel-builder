@@ -1,0 +1,244 @@
+name: Nezha ARM64 KernelSU Next Dual Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      root_mode:
+        description: "LKM preserves external root; GKI integrates KSU Next; both builds separately"
+        type: choice
+        options: [both, lkm, gki]
+        default: both
+      extra_filesystems:
+        description: "Enable WireGuard, exFAT, NTFS3 if supported"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ${{ fromJSON(inputs.root_mode == 'both' && '["lkm","gki"]' || format('["{0}"]', inputs.root_mode)) }}
+    env:
+      KERNEL_REPO: https://github.com/JohnTheFarm3r/android_kernel_xiaomi_nezha.git
+      KERNEL_SOURCE_COMMIT: 2300672e321068301d93e1ffeaefe9a101156235
+      CLANG_VERSION: r536225
+      MODE: ${{ matrix.mode }}
+      EXTRA_FILESYSTEMS: ${{ inputs.extra_filesystems }}
+      KERNELSU_NEXT_COMMIT: 11c5ff88ed5da6dde1ffef055335352a37c36ae6
+      AK3_COMMIT: 41f04bdb4ee30a44e429c2c1131d5e8bb32b15f1
+      AK3_ARM64_COMMIT: cc7d2cee9b1b4298f6ab8666eb4486dea342748c
+      EXPECTED_RELEASE: 6.12.92-android16-6-g7b4583c04045-4k
+
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache curl dwarves flex git libdw-dev libelf-dev \
+            libncurses-dev libssl-dev lz4 python3 rsync unzip xz-utils zip zstd
+
+      - name: Download AOSP Clang (${{ env.CLANG_VERSION }})
+        run: |
+          mkdir -p "$HOME/clang"
+          curl -fsSL \
+            "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-${CLANG_VERSION}.tar.gz" \
+            -o /tmp/clang.tar.gz
+          tar -xzf /tmp/clang.tar.gz -C "$HOME/clang"
+          rm -f /tmp/clang.tar.gz
+          "$HOME/clang/bin/clang" --version
+
+      - name: Clone kernel source
+        run: |
+          git init kernel
+          cd kernel
+          git remote add origin "$KERNEL_REPO"
+          git fetch --depth=1 origin "$KERNEL_SOURCE_COMMIT"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$KERNEL_SOURCE_COMMIT"
+          echo "KERNEL_SHA=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+          echo "BUILD_DATE=$(date -u +%Y%m%d-%H%M)" >> "$GITHUB_ENV"
+
+      - name: Integrate KernelSU-Next
+        if: matrix.mode == 'gki'
+        run: |
+          cd kernel
+          curl -fsSL "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/${KERNELSU_NEXT_COMMIT}/kernel/setup.sh" \
+            | bash -s -- "${KERNELSU_NEXT_COMMIT}"
+          test "$(git -C KernelSU-Next rev-parse HEAD)" = "$KERNELSU_NEXT_COMMIT"
+          # Fix out-of-tree (O=out) include path for uapi/app_profile.h
+          if [ -f drivers/kernelsu/policy/allowlist.h ] && [ -f drivers/kernelsu/include/uapi/app_profile.h ]; then
+            sed -i 's|#include "uapi/app_profile.h"|#include "../include/uapi/app_profile.h"|g' drivers/kernelsu/policy/allowlist.h
+          fi
+          if [ -f drivers/kernelsu/Kbuild ]; then
+            echo 'ccflags-y += -I$(srctree)/drivers/kernelsu -I$(srctree)/drivers/kernelsu/include' >> drivers/kernelsu/Kbuild
+          elif [ -f drivers/kernelsu/Makefile ]; then
+            echo 'ccflags-y += -I$(srctree)/drivers/kernelsu -I$(srctree)/drivers/kernelsu/include' >> drivers/kernelsu/Makefile
+          fi
+
+      - name: Configure kernel & apply tweaks
+        env:
+          PATH: /home/runner/clang/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+        run: |
+          cd kernel
+          # Preserve real source release; never overwrite setlocalversion.
+          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 gki_defconfig
+          if [ "$EXTRA_FILESYSTEMS" = "true" ]; then
+            ./scripts/config --file out/.config -e WIREGUARD -e EXFAT_FS -e NTFS3_FS
+          fi
+          if [ "$MODE" = "gki" ]; then
+            ./scripts/config --file out/.config -e KSU
+          else
+            ./scripts/config --file out/.config -d KSU
+          fi
+          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
+          grep -qx 'CONFIG_ARM64_4K_PAGES=y' out/.config
+          grep -qx 'CONFIG_MODVERSIONS=y' out/.config
+          if [ "$MODE" = "gki" ]; then
+            grep -qx 'CONFIG_KSU=y' out/.config
+          else
+            if grep -Eq '^CONFIG_KSU=(y|m)$' out/.config; then
+              echo "::error::Built-in KSU is enabled in LKM variant"
+              exit 1
+            fi
+          fi
+          if [ "$EXTRA_FILESYSTEMS" = "true" ]; then
+            for feature in WIREGUARD EXFAT_FS NTFS3_FS; do
+              grep -Eq "^CONFIG_${feature}=[ym]$" out/.config || echo "::warning::${feature} unavailable in resolved config"
+            done
+          fi
+
+      - name: Prepare pahole BTF compatibility wrapper
+        run: |
+          REAL_PAHOLE="$(command -v pahole)"
+          PAHOLE_HELP="$("$REAL_PAHOLE" --help 2>&1)"
+          if [[ "$PAHOLE_HELP" != *"--skip_encoding_btf_vars"* ]]; then
+            echo "::error::Installed pahole does not support --skip_encoding_btf_vars"
+            exit 1
+          fi
+
+          mkdir -p "$RUNNER_TEMP/pahole-wrapper"
+          cat > "$RUNNER_TEMP/pahole-wrapper/pahole" <<EOF
+          #!/usr/bin/env bash
+          exec "$REAL_PAHOLE" --skip_encoding_btf_vars "\$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/pahole-wrapper/pahole"
+          echo "PAHOLE=$RUNNER_TEMP/pahole-wrapper/pahole" >> "$GITHUB_ENV"
+          "$REAL_PAHOLE" --version
+
+      - name: Build kernel (arm64)
+        env:
+          PATH: /home/runner/clang/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+        run: |
+          cd kernel
+          make -j"$(nproc)" O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            CROSS_COMPILE_COMPAT=arm-linux-gnueabi- \
+            PAHOLE="$PAHOLE" Image Image.lz4 Image.gz
+          python3 - <<'PYIMAGE'
+          import pathlib, struct
+          b = pathlib.Path("out/arch/arm64/boot/Image").read_bytes()
+          assert b[56:60] == b"ARM\x64", "Not an ARM64 Linux Image"
+          assert (struct.unpack_from("<Q", b, 24)[0] >> 1) & 3 == 1, "Image is not 4K"
+          PYIMAGE
+          REL="$(cat out/include/config/kernel.release)"
+          echo "Built kernel.release: $REL"
+          echo "KERNEL_RELEASE=$REL" >> "$GITHUB_ENV"
+          mkdir -p "$GITHUB_WORKSPACE/results"
+          cp out/.config "$GITHUB_WORKSPACE/results/kernel.config"
+          cp out/include/config/kernel.release "$GITHUB_WORKSPACE/results/kernel.release"
+          for item in Module.symvers vmlinux.symvers modules.builtin modules.builtin.modinfo; do
+            if [ -f "out/$item" ]; then cp "out/$item" "$GITHUB_WORKSPACE/results/"; fi
+          done
+          cp out/arch/arm64/boot/Image out/arch/arm64/boot/Image.lz4 out/arch/arm64/boot/Image.gz "$GITHUB_WORKSPACE/results/"
+          printf '%s\n' "source=$KERNEL_SOURCE_COMMIT" "root_mode=$MODE" "ksu_version_pin=$KERNELSU_NEXT_COMMIT" "kernel_release=$REL" "expected_release=$EXPECTED_RELEASE" > "$GITHUB_WORKSPACE/results/build-info.txt"
+          if [ "$REL" != "$EXPECTED_RELEASE" ]; then
+            echo "PACKAGING_ALLOWED=false" >> "$GITHUB_ENV"
+            echo "::warning::Release mismatch; raw diagnostic artifacts only. Do not flash."
+          else
+            echo "PACKAGING_ALLOWED=true" >> "$GITHUB_ENV"
+          fi
+
+      - name: Package AnyKernel3 candidate ZIP
+        if: env.PACKAGING_ALLOWED == 'true'
+        run: |
+          git init AnyKernel3
+          git -C AnyKernel3 remote add origin https://github.com/osm0sis/AnyKernel3.git
+          git -C AnyKernel3 fetch --depth=1 origin "$AK3_COMMIT"
+          git -C AnyKernel3 checkout --detach FETCH_HEAD
+          test "$(git -C AnyKernel3 rev-parse HEAD)" = "$AK3_COMMIT"
+          git init ak3-arm64
+          git -C ak3-arm64 remote add origin https://github.com/osm0sis/AnyKernel3.git
+          git -C ak3-arm64 fetch --depth=1 origin "$AK3_ARM64_COMMIT"
+          git -C ak3-arm64 checkout --detach FETCH_HEAD
+          test "$(git -C ak3-arm64 rev-parse HEAD)" = "$AK3_ARM64_COMMIT"
+          for tool in busybox fec httools_static lptools_static magiskboot magiskpolicy snapshotupdater_static; do
+            install -m 0755 "ak3-arm64/$tool" "AnyKernel3/tools/$tool"
+            readelf -h "AnyKernel3/tools/$tool" | grep -q AArch64
+          done
+          python3 - <<'PY'
+          import pathlib, struct
+          for p in pathlib.Path("AnyKernel3").rglob("*"):
+              if p.is_file():
+                  b = p.read_bytes()
+                  if b.startswith(b"\x7fELF"):
+                      assert b[4:6] == b"\x02\x01" and struct.unpack_from("<H", b, 18)[0] == 183, p
+          PY
+          rm -rf AnyKernel3/.git
+          cp kernel/out/arch/arm64/boot/Image AnyKernel3/Image
+          cat > AnyKernel3/anykernel.sh <<'EOF'
+          ### AnyKernel3 - Xiaomi 17 Ultra (nezha)
+          properties() { '
+          kernel.string=nezha GKI kernel
+          do.devicecheck=1
+          do.modules=0
+          do.systemless=0
+          do.cleanup=1
+          do.cleanuponabort=0
+          device.name1=nezha
+          device.name2=xiaomi_nezha
+          '; }
+          BLOCK=boot;
+          IS_SLOT_DEVICE=auto;
+          RAMDISK_COMPRESSION=auto;
+          PATCH_VBMETA_FLAG=auto;
+          . tools/ak3-core.sh;
+          split_boot;
+          flash_boot;
+          EOF
+          ZIP_NAME="nezha-${MODE}-candidate-${BUILD_DATE}-${KERNEL_SHA}.zip"
+          echo "ZIP_NAME=${ZIP_NAME}" >> "$GITHUB_ENV"
+          cd AnyKernel3
+          zip -r9 "../results/${ZIP_NAME}" ./*
+          unzip -t "../results/${ZIP_NAME}"
+          unzip -p "../results/${ZIP_NAME}" Image | cmp - "$GITHUB_WORKSPACE/kernel/out/arch/arm64/boot/Image"
+
+      - name: Create checksums
+        if: always()
+        run: |
+          if [ -d results ]; then
+            cd results
+            find . -maxdepth 1 -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 -r sha256sum > SHA256SUMS
+          fi
+
+      - name: Upload kernel artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nezha-${{ matrix.mode }}-${{ github.run_id }}
+          path: results/
+          if-no-files-found: warn
+          retention-days: 14
